@@ -1,0 +1,21 @@
+version: 2
+project_name: tidy
+
+builds:
+  - id: tidyup
+    main: ./cmd/tidyup
+    binary: tidyup
+    env: [CGO_ENABLED=0]
+    goos: [darwin]
+    goarch: [arm64]
+    ldflags: ["-s -w -X main.version={{.Version}}"]
+
+archives:
+  - formats: [tar.gz]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  sort: asc
