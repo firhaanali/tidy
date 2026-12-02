@@ -1,0 +1,182 @@
+package main
+
+import (
+	"bufio"
+	"context"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"strings"
+	"text/tabwriter"
+
+	"github.com/firhaanali/tidy/internal/clean"
+	"github.com/firhaanali/tidy/internal/report"
+	"github.com/firhaanali/tidy/internal/targets"
+)
+
+type planItem struct {
+	target targets.Target
+	size   int64
+}
+
+func (a *app) clean(ctx context.Context, args []string) int {
+	fs := a.newFlags("clean")
+	yes := fs.Bool("yes", false, "hapus tanpa konfirmasi")
+	fs.BoolVar(yes, "y", false, "singkatan --yes")
+	names, err := parseFlags(fs, args)
+	if err != nil {
+		return flagExit(err)
+	}
+	if len(names) == 0 {
+		a.errorf("sebutkan nama target, misalnya `tidyup clean xcode-derived` (lihat `tidyup scan`)")
+		return 2
+	}
+
+	list, err := a.targets()
+	if err != nil {
+		a.errorf("%v", err)
+		return 1
+	}
+
+	// Only names from the known list are accepted; user paths are never deleted.
+	var selected []targets.Target
+	seen := make(map[string]bool)
+	for _, name := range names {
+		if strings.ContainsAny(name, `/\~`) || filepath.IsAbs(name) {
+			a.errorf("%q adalah path; clean hanya menerima nama target yang dikenal (lihat `tidyup scan`)", name)
+			return 2
+		}
+		t, ok := targets.Find(list, name)
+		if !ok {
+			a.errorf("target %q tidak dikenal (lihat `tidyup scan`)", name)
+			return 2
+		}
+		if !seen[name] {
+			seen[name] = true
+			selected = append(selected, t)
+		}
+	}
+
+	var cleanable []targets.Target
+	for _, t := range selected {
+		if t.Cleaner == nil {
+			fmt.Fprintf(a.stdout, "%s: hanya laporan, dilewati (%s)\n", t.Name, t.Impact)
+			continue
+		}
+		cleanable = append(cleanable, t)
+	}
+	if len(cleanable) == 0 {
+		return 0
+	}
+
+	paths := make([]string, len(cleanable))
+	for i, t := range cleanable {
+		paths[i] = t.Path
+	}
+	results := a.walk(ctx, paths)
+	if ctx.Err() != nil {
+		fmt.Fprintln(a.stdout, "Dibatalkan, tidak ada yang diubah.")
+		return 130
+	}
+
+	var plan []planItem
+	for i, r := range results {
+		t := cleanable[i]
+		switch {
+		case !r.Exists:
+			fmt.Fprintf(a.stdout, "%s: %s tidak ada, dilewati\n", t.Name, report.ShortPath(t.Path, a.home))
+		case r.RootUnreadable:
+			fmt.Fprintf(a.stdout, "%s: %s tidak bisa dibaca, dilewati\n", t.Name, report.ShortPath(t.Path, a.home))
+		default:
+			plan = append(plan, planItem{t, r.Size})
+		}
+	}
+	if len(plan) == 0 {
+		return 0
+	}
+
+	a.writePlan(plan)
+
+	if !*yes {
+		if !a.stdinTTY {
+			fmt.Fprintln(a.stdout, "\nDry-run: tidak ada yang diubah. Jalankan ulang dengan --yes untuk membersihkan.")
+			return 0
+		}
+		if !a.confirm() {
+			fmt.Fprintln(a.stdout, "Dibatalkan, tidak ada yang diubah.")
+			return 0
+		}
+	}
+
+	return a.execute(ctx, plan)
+}
+
+func (a *app) writePlan(plan []planItem) {
+	fmt.Fprintln(a.stdout, "Rencana:")
+	tw := tabwriter.NewWriter(a.stdout, 0, 0, 2, ' ', 0)
+	fmt.Fprintln(tw, "NAMA\tPATH\tCARA\tPERKIRAAN\tDAMPAK")
+	var total int64
+	exact := true
+	for _, p := range plan {
+		est := report.HumanSize(p.size)
+		if !p.target.Cleaner.ExactEstimate() {
+			est = "≤ " + est
+			exact = false
+		}
+		total += p.size
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", p.target.Name, report.ShortPath(p.target.Path, a.home),
+			p.target.Cleaner.Method(), est, p.target.Impact)
+	}
+	tw.Flush()
+	totalStr := report.HumanSize(total)
+	if !exact {
+		totalStr = "≤ " + totalStr
+	}
+	fmt.Fprintf(a.stdout, "Perkiraan ruang kembali: %s\n", totalStr)
+}
+
+func (a *app) confirm() bool {
+	fmt.Fprint(a.stdout, "\nLanjutkan? [y/N] ")
+	line, _ := bufio.NewReader(a.stdin).ReadString('\n')
+	switch strings.ToLower(strings.TrimSpace(line)) {
+	case "y", "ya", "yes":
+		return true
+	}
+	return false
+}
+
+func (a *app) execute(ctx context.Context, plan []planItem) int {
+	fmt.Fprintln(a.stdout)
+	failed, trashed := false, false
+	for _, p := range plan {
+		t := p.target
+		err := clean.CheckPath(t.Path, a.home)
+		if err == nil {
+			err = t.Cleaner.Clean(ctx, t.Path)
+		}
+		switch {
+		case err == nil:
+			fmt.Fprintf(a.stdout, "✓ %s\n", t.Name)
+			if _, ok := t.Cleaner.(clean.Trash); ok {
+				trashed = true
+			}
+		case errors.Is(err, clean.ErrNotInstalled):
+			fmt.Fprintf(a.stdout, "- %s: dilewati, %v\n", t.Name, err)
+		default:
+			fmt.Fprintf(a.stdout, "✗ %s: %v\n", t.Name, err)
+			failed = true
+		}
+		if ctx.Err() != nil {
+			fmt.Fprintln(a.stdout, "Dibatalkan.")
+			return 130
+		}
+	}
+	if trashed {
+		fmt.Fprintln(a.stdout, "\nFolder dipindah ke Trash. Ruang disk baru kembali setelah Trash dikosongkan;")
+		fmt.Fprintln(a.stdout, "sebelum itu bisa dipulihkan lewat \"Put Back\" di Finder.")
+	}
+	if failed {
+		return 1
+	}
+	return 0
+}

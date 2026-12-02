@@ -1,0 +1,105 @@
+package clean
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestCheckPath(t *testing.T) {
+	home := t.TempDir()
+	outside := t.TempDir()
+	cache := filepath.Join(home, "Library", "Caches", "x")
+	must(t, os.MkdirAll(cache, 0o755))
+	must(t, os.Symlink(outside, filepath.Join(home, "evil")))
+	must(t, os.MkdirAll(filepath.Join(home, "real"), 0o755))
+	must(t, os.Symlink(filepath.Join(home, "real"), filepath.Join(home, "alias")))
+
+	tests := []struct {
+		name string
+		path string
+		ok   bool
+	}{
+		{"cache inside home", cache, true},
+		{"home itself", home, false},
+		{"home with trailing slash", home + "/", false},
+		{"outside home", outside, false},
+		{"parent of home", filepath.Dir(home), false},
+		{"dotdot escape", filepath.Join(home, "..", filepath.Base(outside)), false},
+		{"symlink pointing outside", filepath.Join(home, "evil"), false},
+		{"symlink pointing inside", filepath.Join(home, "alias"), false},
+		{"relative path", "Library/Caches", false},
+		{"missing path", filepath.Join(home, "missing"), false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := CheckPath(tt.path, home)
+			if tt.ok && err != nil {
+				t.Errorf("unexpected error: %v", err)
+			}
+			if !tt.ok && !errors.Is(err, ErrUnsafePath) {
+				t.Errorf("err=%v, want ErrUnsafePath", err)
+			}
+		})
+	}
+}
+
+func TestTrashPassesPathAsArgument(t *testing.T) {
+	var gotName string
+	var gotArgs []string
+	c := Trash{Run: func(_ context.Context, name string, args ...string) error {
+		gotName, gotArgs = name, args
+		return nil
+	}}
+	path := `/Users/x/weird "name"; do shell script "rm -rf ~"`
+	must(t, c.Clean(context.Background(), path))
+	if gotName != "osascript" || gotArgs[len(gotArgs)-1] != path {
+		t.Errorf("got %s %v", gotName, gotArgs)
+	}
+	for _, a := range gotArgs[:len(gotArgs)-1] {
+		if a == path {
+			t.Error("path leaked into script")
+		}
+	}
+}
+
+func TestCommandNotInstalled(t *testing.T) {
+	c := Command{Bins: []string{"tidy-no-such-binary-1", "tidy-no-such-binary-2"}, Args: []string{"x"}}
+	if err := c.Clean(context.Background(), ""); !errors.Is(err, ErrNotInstalled) {
+		t.Errorf("err=%v, want ErrNotInstalled", err)
+	}
+}
+
+func TestCommandUsesFirstAvailableBin(t *testing.T) {
+	var got string
+	c := Command{
+		Bins: []string{"tidy-no-such-binary", "true"},
+		Args: []string{"a"},
+		Run: func(_ context.Context, name string, _ ...string) error {
+			got = name
+			return nil
+		},
+	}
+	must(t, c.Clean(context.Background(), ""))
+	if got != "true" {
+		t.Errorf("ran %q, want true", got)
+	}
+}
+
+func TestCommandRealRun(t *testing.T) {
+	if err := (Command{Bins: []string{"true"}}).Clean(context.Background(), ""); err != nil {
+		t.Error(err)
+	}
+	if err := (Command{Bins: []string{"false"}}).Clean(context.Background(), ""); err == nil {
+		t.Error("want error from false")
+	}
+}
+
+func must(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
