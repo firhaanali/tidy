@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"text/tabwriter"
 	"unicode"
+	"unicode/utf8"
 )
 
 // HumanSize formats bytes in decimal units like Finder (1 GB = 10^9 B).
@@ -27,10 +28,11 @@ func HumanSize(b int64) string {
 	return fmt.Sprintf("%.1f %cB", float64(b)/float64(div), "kMGTPE"[exp])
 }
 
-// Printable escapes control characters so file names cannot inject
-// terminal escape sequences into the output.
+// Printable escapes anything not safely printable (control and format
+// characters, invalid UTF-8) so file names cannot inject terminal escape
+// sequences or bidi overrides into the output.
 func Printable(s string) string {
-	if !strings.ContainsFunc(s, unicode.IsControl) {
+	if utf8.ValidString(s) && !strings.ContainsFunc(s, func(r rune) bool { return r != ' ' && !unicode.IsPrint(r) }) {
 		return s
 	}
 	q := strconv.Quote(s)

@@ -73,6 +73,8 @@ func TestPrintable(t *testing.T) {
 		{"unicode ok é", "unicode ok é"},
 		{"evil\x1b]0;pwned\x07.txt", `evil\x1b]0;pwned\a.txt`},
 		{"new\nline", `new\nline`},
+		{"c1 csi \x9b31m", `c1 csi \x9b31m`},
+		{"bidi \u202etxt.exe", `bidi \u202etxt.exe`},
 	}
 	for _, tt := range tests {
 		if got := Printable(tt.in); got != tt.want {
