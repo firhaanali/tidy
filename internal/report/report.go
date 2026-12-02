@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"text/tabwriter"
+	"unicode"
 )
 
 // HumanSize formats bytes in decimal units like Finder (1 GB = 10^9 B).
@@ -25,15 +27,25 @@ func HumanSize(b int64) string {
 	return fmt.Sprintf("%.1f %cB", float64(b)/float64(div), "kMGTPE"[exp])
 }
 
-// ShortPath replaces the home prefix with ~.
+// Printable escapes control characters so file names cannot inject
+// terminal escape sequences into the output.
+func Printable(s string) string {
+	if !strings.ContainsFunc(s, unicode.IsControl) {
+		return s
+	}
+	q := strconv.Quote(s)
+	return q[1 : len(q)-1]
+}
+
+// ShortPath replaces the home prefix with ~ and makes the result printable.
 func ShortPath(path, home string) string {
 	if path == home {
 		return "~"
 	}
 	if rel, err := filepath.Rel(home, path); err == nil && !strings.HasPrefix(rel, "..") {
-		return "~/" + rel
+		return Printable("~/" + rel)
 	}
-	return path
+	return Printable(path)
 }
 
 // Disk is the space of the volume holding the user's data.
@@ -145,7 +157,7 @@ func WriteBig(w io.Writer, r BigReport, home string) {
 	}
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', tabwriter.AlignRight)
 	for _, e := range r.Entries {
-		name := e.Name
+		name := Printable(e.Name)
 		if e.IsDir {
 			name += "/"
 		}

@@ -66,3 +66,17 @@ func TestDiskUsage(t *testing.T) {
 		t.Errorf("implausible disk usage %+v", d)
 	}
 }
+
+func TestPrintable(t *testing.T) {
+	tests := []struct{ in, want string }{
+		{"normal name.dmg", "normal name.dmg"},
+		{"unicode ok é", "unicode ok é"},
+		{"evil\x1b]0;pwned\x07.txt", `evil\x1b]0;pwned\a.txt`},
+		{"new\nline", `new\nline`},
+	}
+	for _, tt := range tests {
+		if got := Printable(tt.in); got != tt.want {
+			t.Errorf("Printable(%q) = %q, want %q", tt.in, got, tt.want)
+		}
+	}
+}
