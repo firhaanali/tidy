@@ -22,6 +22,7 @@ tidyup scan --json
 tidyup clean xcode-derived   # tampilkan rencana (dry-run)
 tidyup clean xcode-derived --yes
 tidyup clean --all           # rencana untuk semua cache yang aman dihapus
+tidyup clean -i              # pilih cache lewat daftar interaktif
 tidyup big                   # 20 isi terbesar di ~/Downloads
 tidyup big ~ -n 10 --json
 ```

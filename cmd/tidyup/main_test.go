@@ -260,6 +260,62 @@ func TestCleanAll(t *testing.T) {
 	}
 }
 
+func TestCleanInteractivePick(t *testing.T) {
+	e := newEnv(t)
+	e.app.stdinTTY = true
+	var offered []planItem
+	e.app.pick = func(plan []planItem) ([]planItem, error) {
+		offered = plan
+		return plan, nil
+	}
+	e.app.stdin = strings.NewReader("y\n")
+	if code := e.run("clean", "-i"); code != 0 {
+		t.Fatalf("code=%d stdout=%s stderr=%s", code, e.stdout, e.stderr)
+	}
+	// Only present, cleanable targets are offered; the prompt still applies.
+	if names(offered) != "foo" || len(e.calls) != 1 {
+		t.Errorf("offered=%q calls=%v", names(offered), e.calls)
+	}
+
+	e = newEnv(t)
+	e.app.stdinTTY = true
+	e.app.pick = func([]planItem) ([]planItem, error) { return nil, nil }
+	e.run("clean", "-i", "--yes")
+	if len(e.calls) != 0 || !strings.Contains(e.stdout.String(), "Tidak ada yang dipilih") {
+		t.Errorf("calls=%v stdout=%s", e.calls, e.stdout)
+	}
+}
+
+func TestCleanFlagConflicts(t *testing.T) {
+	tests := []struct {
+		args []string
+		tty  bool
+		want string
+	}{
+		{[]string{"clean", "-i"}, false, "terminal interaktif"},
+		{[]string{"clean", "-i", "--all"}, true, "tidak bisa digabung"},
+		{[]string{"clean", "-i", "foo"}, true, "tidak bisa digabung"},
+		{[]string{"clean"}, false, "sebutkan nama target"},
+		{[]string{"big", "-n", "abc"}, false, "invalid argument"},
+		{[]string{"clean", "--nope"}, false, "unknown flag"},
+	}
+	for _, tt := range tests {
+		t.Run(strings.Join(tt.args, " "), func(t *testing.T) {
+			e := newEnv(t)
+			e.app.stdinTTY = tt.tty
+			if code := e.run(tt.args...); code != 2 {
+				t.Errorf("code=%d, want 2", code)
+			}
+			if !strings.Contains(e.stderr.String(), tt.want) {
+				t.Errorf("stderr = %q, want contains %q", e.stderr, tt.want)
+			}
+			if len(e.calls) != 0 {
+				t.Error("cleaner called")
+			}
+		})
+	}
+}
+
 func TestCleanWarnsWhenInUse(t *testing.T) {
 	e := newEnv(t)
 	cache := filepath.Join(e.home, "Library", "Caches", "foo")

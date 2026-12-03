@@ -11,19 +11,12 @@ import (
 )
 
 // big reports the largest direct children of a path. It never deletes.
-func (a *app) big(ctx context.Context, args []string) int {
-	fs := a.newFlags("big")
-	n := fs.Int("n", 20, "jumlah entri yang ditampilkan")
-	jsonOut := fs.Bool("json", false, "output JSON")
-	pos, err := parseFlags(fs, args)
-	if err != nil {
-		return flagExit(err)
-	}
+func (a *app) big(ctx context.Context, pos []string, n int, jsonOut bool) int {
 	if len(pos) > 1 {
 		a.errorf("big hanya menerima satu path")
 		return 2
 	}
-	if *n <= 0 {
+	if n <= 0 {
 		a.errorf("-n harus lebih dari 0")
 		return 2
 	}
@@ -67,12 +60,12 @@ func (a *app) big(ctx context.Context, args []string) int {
 		})
 	}
 	sort.SliceStable(rep.Entries, func(i, j int) bool { return rep.Entries[i].Size > rep.Entries[j].Size })
-	if len(rep.Entries) > *n {
-		rep.Entries = rep.Entries[:*n]
+	if len(rep.Entries) > n {
+		rep.Entries = rep.Entries[:n]
 	}
 	rep.Disk = a.diskReport()
 
-	if *jsonOut {
+	if jsonOut {
 		if err := report.WriteJSON(a.stdout, rep); err != nil {
 			a.errorf("%v", err)
 			return 1

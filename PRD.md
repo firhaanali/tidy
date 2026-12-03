@@ -34,6 +34,7 @@ Developer pemakai Mac (Apple Silicon) dengan Xcode, Android Studio, Node, Python
 | F8 | Progres pemindaian di terminal (spinner atau jumlah folder dipindai), mati otomatis bila output bukan TTY | Low |
 | F9 | File konfigurasi `~/.config/tidy/config.toml` untuk menambah atau menonaktifkan lokasi cache | Low |
 | F10 | `tidyup clean --all`: memilih semua target yang aman dihapus dan ada di mesin; tetap dry-run tanpa `--yes` | Medium |
+| F12 | `tidyup clean -i`: memilih target lewat daftar interaktif (bubbletea); rencana dan konfirmasi tetap berlaku | Low |
 | F11 | `clean` memperingatkan bila aplikasi pemakai cache (Xcode, Simulator, Gradle, Android Studio, VS Code, JetBrains) sedang berjalan | Medium |
 
 ## 5. Lokasi cache awal (v1)
@@ -148,4 +149,4 @@ Sengaja tidak dimasukkan: Docker (`docker system prune` ikut menghapus container
 | D9 | Pelacakan hard link berlaku global untuk satu kali scan | Low |
 | D10 | Cari `pip3` lebih dulu, lalu `pip` | Low |
 
-Tambahan tahapan: F5 dipindah ke M3; F9 dikerjakan di M6 (v1.1).
+Tambahan tahapan: F5 dipindah ke M3; F9 dikerjakan di M6 (v1.1). CLI dimigrasi ke `cobra` dan F12 memakai `bubbletea` (M7, materi belajar §10).

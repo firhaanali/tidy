@@ -2,8 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"os"
@@ -24,27 +22,16 @@ import (
 // version is set at build time via -ldflags "-X main.version=...".
 var version = "dev"
 
-const usage = `tidyup — pembersih cache developer yang aman untuk macOS
-
-Pemakaian:
-  tidyup scan [--json]               Tampilkan ukuran lokasi cache yang dikenal
-  tidyup clean [--yes] <nama...>     Bersihkan cache (default: dry-run)
-  tidyup clean [--yes] --all         Bersihkan semua cache yang aman dihapus
-  tidyup big [path] [-n 20] [--json] Tampilkan isi terbesar (default ~/Downloads)
-  tidyup version                     Tampilkan versi
-
-Konfigurasi: ~/.config/tidy/config.toml
-`
-
 type app struct {
 	stdout, stderr io.Writer
 	stdin          io.Reader
 	home           string
-	stdinTTY       bool // allow the interactive confirmation prompt
+	stdinTTY       bool // allow the interactive confirmation prompt and picker
 	progress       bool // draw progress on stderr
 	targets        func() ([]targets.Target, error)
 	disk           func(path string) (report.Disk, error)
 	running        func(clean.Proc) bool // nil skips the in-use check
+	pick           func(plan []planItem) ([]planItem, error)
 }
 
 func main() {
@@ -70,31 +57,8 @@ func main() {
 		disk:     report.DiskUsage,
 		running:  clean.Running,
 	}
+	a.pick = a.pickTUI
 	os.Exit(a.run(ctx, os.Args[1:]))
-}
-
-func (a *app) run(ctx context.Context, args []string) int {
-	if len(args) == 0 {
-		fmt.Fprint(a.stderr, usage)
-		return 2
-	}
-	switch args[0] {
-	case "scan":
-		return a.scan(ctx, args[1:])
-	case "clean":
-		return a.clean(ctx, args[1:])
-	case "big":
-		return a.big(ctx, args[1:])
-	case "version", "--version", "-v":
-		fmt.Fprintf(a.stdout, "tidyup %s\n", buildVersion())
-		return 0
-	case "help", "--help", "-h":
-		fmt.Fprint(a.stdout, usage)
-		return 0
-	default:
-		fmt.Fprintf(a.stderr, "tidyup: perintah %q tidak dikenal\n\n%s", args[0], usage)
-		return 2
-	}
 }
 
 func buildVersion() string {
@@ -109,36 +73,6 @@ func buildVersion() string {
 
 func (a *app) errorf(format string, args ...any) {
 	fmt.Fprintf(a.stderr, "tidyup: "+format+"\n", args...)
-}
-
-func (a *app) newFlags(name string) *flag.FlagSet {
-	fs := flag.NewFlagSet(name, flag.ContinueOnError)
-	fs.SetOutput(a.stderr)
-	return fs
-}
-
-// parseFlags allows flags before, between and after positional arguments,
-// so both `clean --yes npm` and `clean npm --yes` work.
-func parseFlags(fs *flag.FlagSet, args []string) ([]string, error) {
-	var pos []string
-	for {
-		if err := fs.Parse(args); err != nil {
-			return nil, err
-		}
-		args = fs.Args()
-		if len(args) == 0 {
-			return pos, nil
-		}
-		pos = append(pos, args[0])
-		args = args[1:]
-	}
-}
-
-func flagExit(err error) int {
-	if errors.Is(err, flag.ErrHelp) {
-		return 0
-	}
-	return 2
 }
 
 func (a *app) diskReport() *report.Disk {

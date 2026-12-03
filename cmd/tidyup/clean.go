@@ -20,21 +20,26 @@ type planItem struct {
 	size   int64
 }
 
-func (a *app) clean(ctx context.Context, args []string) int {
-	fs := a.newFlags("clean")
-	yes := fs.Bool("yes", false, "hapus tanpa konfirmasi")
-	fs.BoolVar(yes, "y", false, "singkatan --yes")
-	all := fs.Bool("all", false, "pilih semua target yang aman dihapus")
-	names, err := parseFlags(fs, args)
-	if err != nil {
-		return flagExit(err)
-	}
-	if *all && len(names) > 0 {
-		a.errorf("--all tidak bisa digabung dengan nama target")
+type cleanOpts struct {
+	yes         bool // skip the confirmation prompt
+	all         bool // every cleanable target present on this machine
+	interactive bool // like all, then pick in a checklist
+}
+
+func (a *app) clean(ctx context.Context, names []string, opt cleanOpts) int {
+	many := opt.all || opt.interactive
+	switch {
+	case opt.all && opt.interactive:
+		a.errorf("--all dan -i tidak bisa digabung")
 		return 2
-	}
-	if !*all && len(names) == 0 {
-		a.errorf("sebutkan nama target, misalnya `tidyup clean xcode-derived`, atau pakai --all (lihat `tidyup scan`)")
+	case many && len(names) > 0:
+		a.errorf("--all/-i tidak bisa digabung dengan nama target")
+		return 2
+	case !many && len(names) == 0:
+		a.errorf("sebutkan nama target, misalnya `tidyup clean xcode-derived`, atau pakai --all / -i (lihat `tidyup scan`)")
+		return 2
+	case opt.interactive && !a.stdinTTY:
+		a.errorf("-i butuh terminal interaktif")
 		return 2
 	}
 
@@ -46,7 +51,7 @@ func (a *app) clean(ctx context.Context, args []string) int {
 
 	// Only names from the known list are accepted; user paths are never deleted.
 	var selected []targets.Target
-	if *all {
+	if many {
 		for _, t := range list {
 			if t.Cleaner != nil {
 				selected = append(selected, t)
@@ -96,8 +101,8 @@ func (a *app) clean(ctx context.Context, args []string) int {
 	for i, r := range results {
 		t := cleanable[i]
 		switch {
-		case !r.Exists && *all:
-			// --all only covers targets present on this machine.
+		case !r.Exists && many:
+			// --all and -i only cover targets present on this machine.
 		case !r.Exists:
 			fmt.Fprintf(a.stdout, "%s: %s tidak ada, dilewati\n", t.Name, report.ShortPath(t.Path, a.home))
 		case r.RootUnreadable:
@@ -107,17 +112,30 @@ func (a *app) clean(ctx context.Context, args []string) int {
 		}
 	}
 	if len(plan) == 0 {
-		if *all {
+		if many {
 			fmt.Fprintln(a.stdout, "Tidak ada cache yang bisa dibersihkan.")
 		}
 		return 0
 	}
 
 	sort.SliceStable(plan, func(i, j int) bool { return plan[i].size > plan[j].size })
+
+	if opt.interactive {
+		plan, err = a.pick(plan)
+		if err != nil {
+			a.errorf("%v", err)
+			return 1
+		}
+		if len(plan) == 0 {
+			fmt.Fprintln(a.stdout, "Tidak ada yang dipilih, tidak ada yang diubah.")
+			return 0
+		}
+	}
+
 	a.writePlan(plan)
 	a.warnInUse(plan)
 
-	if !*yes {
+	if !opt.yes {
 		if !a.stdinTTY {
 			fmt.Fprintln(a.stdout, "\nDry-run: tidak ada yang diubah. Jalankan ulang dengan --yes untuk membersihkan.")
 			return 0

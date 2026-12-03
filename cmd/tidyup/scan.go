@@ -7,15 +7,9 @@ import (
 	"github.com/firhaanali/tidy/internal/report"
 )
 
-func (a *app) scan(ctx context.Context, args []string) int {
-	fs := a.newFlags("scan")
-	jsonOut := fs.Bool("json", false, "output JSON")
-	pos, err := parseFlags(fs, args)
-	if err != nil {
-		return flagExit(err)
-	}
-	if len(pos) > 0 {
-		a.errorf("scan tidak menerima argumen: %v", pos)
+func (a *app) scan(ctx context.Context, args []string, jsonOut bool) int {
+	if len(args) > 0 {
+		a.errorf("scan tidak menerima argumen: %v", args)
 		return 2
 	}
 
@@ -52,7 +46,7 @@ func (a *app) scan(ctx context.Context, args []string) int {
 	sort.SliceStable(rep.Targets, func(i, j int) bool { return rep.Targets[i].Size > rep.Targets[j].Size })
 	rep.Disk = a.diskReport()
 
-	if *jsonOut {
+	if jsonOut {
 		if err := report.WriteJSON(a.stdout, rep); err != nil {
 			a.errorf("%v", err)
 			return 1
