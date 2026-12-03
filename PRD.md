@@ -33,6 +33,8 @@ Developer pemakai Mac (Apple Silicon) dengan Xcode, Android Studio, Node, Python
 | F7 | `Ctrl+C` menghentikan pemindaian dengan rapi (pakai `context`), dan menampilkan hasil sejauh yang sudah dipindai | Medium |
 | F8 | Progres pemindaian di terminal (spinner atau jumlah folder dipindai), mati otomatis bila output bukan TTY | Low |
 | F9 | File konfigurasi `~/.config/tidy/config.toml` untuk menambah atau menonaktifkan lokasi cache | Low |
+| F10 | `tidyup clean --all`: memilih semua target yang aman dihapus dan ada di mesin; tetap dry-run tanpa `--yes` | Medium |
+| F11 | `clean` memperingatkan bila aplikasi pemakai cache (Xcode, Simulator, Gradle, Android Studio, VS Code, JetBrains) sedang berjalan | Medium |
 
 ## 5. Lokasi cache awal (v1)
 
@@ -51,6 +53,21 @@ Developer pemakai Mac (Apple Silicon) dengan Xcode, Android Studio, Node, Python
 | go-build | `~/Library/Caches/go-build` | `go clean -cache` | Build Go berikutnya lebih lama |
 
 Lokasi yang tidak ada dilewati tanpa error.
+
+Tambahan v1.1:
+
+| Nama | Path | Cara bersih | Dampak |
+| --- | --- | --- | --- |
+| yarn | `~/Library/Caches/Yarn` | `yarn cache clean` | Paket diunduh ulang |
+| pnpm | `~/Library/pnpm/store` | `pnpm store prune` | Hanya paket yang tidak direferensikan proyek |
+| cargo | `~/.cargo/registry` | Trash | Crate diunduh ulang |
+| deno | `~/Library/Caches/deno` | `deno clean` | Modul diunduh ulang |
+| playwright | `~/Library/Caches/ms-playwright` | Trash | Browser diunduh ulang lewat `npx playwright install` |
+| typescript | `~/Library/Caches/typescript` | Trash | Type definition diunduh ulang oleh editor |
+| vscode-vsix | `~/Library/Application Support/Code/CachedExtensionVSIXs` | Trash | Installer ekstensi lama; diunduh ulang bila perlu |
+| jetbrains | `~/Library/Caches/JetBrains` | Trash | Index IDE dibangun ulang saat proyek dibuka |
+
+Sengaja tidak dimasukkan: Docker (`docker system prune` ikut menghapus container berhenti beserta datanya, dan membaca `~/Library/Containers` memicu prompt izin macOS) dan cache browser (bukan cache developer).
 
 ## 6. Aturan keamanan (wajib)
 

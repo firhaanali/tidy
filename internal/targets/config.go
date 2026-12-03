@@ -17,8 +17,8 @@ import (
 //	disable = ["gradle"]
 //
 //	[[target]]
-//	name = "yarn"
-//	path = "~/Library/Caches/Yarn"
+//	name = "bun"
+//	path = "~/.bun/install/cache"
 //	clean = true   # opt-in; without it the target is report only
 //	impact = "Paket diunduh ulang"
 type Config struct {

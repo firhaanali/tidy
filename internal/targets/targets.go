@@ -27,6 +27,8 @@ func Defaults(home string) []Target {
 		{Label: "Gradle daemon", Pattern: "GradleDaemon", FullCmd: true},
 		{Label: "Android Studio", Pattern: "studio"},
 	}
+	vscode := []clean.Proc{{Label: "VS Code", Pattern: "Visual Studio Code.app/Contents/MacOS/", FullCmd: true}}
+	jetbrains := []clean.Proc{{Label: "IDE JetBrains", Pattern: "Contents/MacOS/(idea|pycharm|goland|webstorm|clion|rider|phpstorm|rubymine|datagrip)( |$)", FullCmd: true}}
 
 	return []Target{
 		{Name: "xcode-derived", Path: p("Library", "Developer", "Xcode", "DerivedData"), Cleaner: trash, Impact: "Build Xcode berikutnya lebih lama", InUse: xcode},
@@ -40,6 +42,15 @@ func Defaults(home string) []Target {
 		{Name: "homebrew", Path: p("Library", "Caches", "Homebrew"), Cleaner: cmd([]string{"brew"}, "cleanup", "--prune=all"), Impact: "Bottle lama hilang; juga menghapus versi lama formula di Cellar"},
 		{Name: "cocoapods", Path: p("Library", "Caches", "CocoaPods"), Cleaner: cmd([]string{"pod"}, "cache", "clean", "--all"), Impact: "Pod diunduh ulang"},
 		{Name: "go-build", Path: p("Library", "Caches", "go-build"), Cleaner: cmd([]string{"go"}, "clean", "-cache"), Impact: "Build Go berikutnya lebih lama"},
+
+		{Name: "yarn", Path: p("Library", "Caches", "Yarn"), Cleaner: cmd([]string{"yarn"}, "cache", "clean"), Impact: "Paket diunduh ulang"},
+		{Name: "pnpm", Path: p("Library", "pnpm", "store"), Cleaner: cmd([]string{"pnpm"}, "store", "prune"), Impact: "Hanya paket yang tidak direferensikan proyek"},
+		{Name: "cargo", Path: p(".cargo", "registry"), Cleaner: trash, Impact: "Crate diunduh ulang", InUse: []clean.Proc{{Label: "cargo", Pattern: "cargo"}}},
+		{Name: "deno", Path: p("Library", "Caches", "deno"), Cleaner: cmd([]string{"deno"}, "clean"), Impact: "Modul diunduh ulang"},
+		{Name: "playwright", Path: p("Library", "Caches", "ms-playwright"), Cleaner: trash, Impact: "Browser diunduh ulang lewat `npx playwright install`"},
+		{Name: "typescript", Path: p("Library", "Caches", "typescript"), Cleaner: trash, Impact: "Type definition diunduh ulang oleh editor", InUse: vscode},
+		{Name: "vscode-vsix", Path: p("Library", "Application Support", "Code", "CachedExtensionVSIXs"), Cleaner: trash, Impact: "Installer ekstensi lama; diunduh ulang bila perlu", InUse: vscode},
+		{Name: "jetbrains", Path: p("Library", "Caches", "JetBrains"), Cleaner: trash, Impact: "Index IDE dibangun ulang saat proyek dibuka", InUse: jetbrains},
 	}
 }
 

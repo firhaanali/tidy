@@ -39,23 +39,23 @@ func TestApply(t *testing.T) {
 			name: "disable and add report-only target",
 			cfg: Config{
 				Disable: []string{"gradle"},
-				Targets: []ConfigTarget{{Name: "yarn", Path: "~/Library/Caches/Yarn"}},
+				Targets: []ConfigTarget{{Name: "bun", Path: "~/.bun/install/cache"}},
 			},
 			check: func(t *testing.T, list []Target) {
 				if _, ok := Find(list, "gradle"); ok {
 					t.Error("gradle not disabled")
 				}
-				y, ok := Find(list, "yarn")
-				if !ok || y.Path != "/Users/test/Library/Caches/Yarn" || y.Cleaner != nil {
-					t.Errorf("yarn = %+v", y)
+				y, ok := Find(list, "bun")
+				if !ok || y.Path != "/Users/test/.bun/install/cache" || y.Cleaner != nil {
+					t.Errorf("bun = %+v", y)
 				}
 			},
 		},
 		{
 			name: "clean opt-in",
-			cfg:  Config{Targets: []ConfigTarget{{Name: "yarn", Path: "~/Library/Caches/Yarn", Clean: true}}},
+			cfg:  Config{Targets: []ConfigTarget{{Name: "bun", Path: "~/.bun/install/cache", Clean: true}}},
 			check: func(t *testing.T, list []Target) {
-				if y, _ := Find(list, "yarn"); y.Cleaner == nil {
+				if y, _ := Find(list, "bun"); y.Cleaner == nil {
 					t.Error("clean = true ignored")
 				}
 			},
@@ -103,7 +103,7 @@ func TestLoad(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	cfg := "disable = [\"npm\"]\n\n[[target]]\nname = \"yarn\"\npath = \"~/Library/Caches/Yarn\"\n"
+	cfg := "disable = [\"npm\"]\n\n[[target]]\nname = \"bun\"\npath = \"~/.bun/install/cache\"\n"
 	if err := os.WriteFile(path, []byte(cfg), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -114,8 +114,8 @@ func TestLoad(t *testing.T) {
 	if _, ok := Find(list, "npm"); ok {
 		t.Error("npm not disabled")
 	}
-	if _, ok := Find(list, "yarn"); !ok {
-		t.Error("yarn missing")
+	if _, ok := Find(list, "bun"); !ok {
+		t.Error("bun missing")
 	}
 
 	if err := os.WriteFile(path, []byte("disable = ["), 0o644); err != nil {

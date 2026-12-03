@@ -29,6 +29,7 @@ const usage = `tidyup — pembersih cache developer yang aman untuk macOS
 Pemakaian:
   tidyup scan [--json]               Tampilkan ukuran lokasi cache yang dikenal
   tidyup clean [--yes] <nama...>     Bersihkan cache (default: dry-run)
+  tidyup clean [--yes] --all         Bersihkan semua cache yang aman dihapus
   tidyup big [path] [-n 20] [--json] Tampilkan isi terbesar (default ~/Downloads)
   tidyup version                     Tampilkan versi
 

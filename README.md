@@ -21,6 +21,7 @@ tidyup scan                  # ukuran semua lokasi cache yang dikenal
 tidyup scan --json
 tidyup clean xcode-derived   # tampilkan rencana (dry-run)
 tidyup clean xcode-derived --yes
+tidyup clean --all           # rencana untuk semua cache yang aman dihapus
 tidyup big                   # 20 isi terbesar di ~/Downloads
 tidyup big ~ -n 10 --json
 ```
@@ -42,10 +43,18 @@ tidyup big ~ -n 10 --json
 | homebrew | `~/Library/Caches/Homebrew` | `brew cleanup --prune=all` (juga menghapus versi lama di Cellar) |
 | cocoapods | `~/Library/Caches/CocoaPods` | `pod cache clean --all` |
 | go-build | `~/Library/Caches/go-build` | `go clean -cache` |
+| yarn | `~/Library/Caches/Yarn` | `yarn cache clean` |
+| pnpm | `~/Library/pnpm/store` | `pnpm store prune` |
+| cargo | `~/.cargo/registry` | Trash |
+| deno | `~/Library/Caches/deno` | `deno clean` |
+| playwright | `~/Library/Caches/ms-playwright` | Trash |
+| typescript | `~/Library/Caches/typescript` | Trash |
+| vscode-vsix | `~/Library/Application Support/Code/CachedExtensionVSIXs` | Trash |
+| jetbrains | `~/Library/Caches/JetBrains` | Trash |
 
 Ruang dari folder yang dipindah ke Trash baru kembali setelah Trash dikosongkan.
 
-`clean` memberi peringatan bila Xcode, Simulator, Gradle daemon, atau Android Studio sedang berjalan; tutup dulu agar build yang sedang jalan tidak gagal.
+`clean` memberi peringatan bila Xcode, Simulator, Gradle daemon, Android Studio, VS Code, atau IDE JetBrains sedang berjalan; tutup dulu agar build yang sedang jalan tidak gagal.
 
 ## Konfigurasi
 
@@ -55,8 +64,8 @@ Ruang dari folder yang dipindah ke Trash baru kembali setelah Trash dikosongkan.
 disable = ["gradle"]
 
 [[target]]
-name = "yarn"
-path = "~/Library/Caches/Yarn"
+name = "bun"
+path = "~/.bun/install/cache"
 clean = true        # tanpa ini target hanya dilaporkan
 impact = "Paket diunduh ulang"
 ```

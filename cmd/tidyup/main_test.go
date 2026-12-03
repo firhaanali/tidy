@@ -234,6 +234,32 @@ func TestCleanUpperBoundEstimate(t *testing.T) {
 	}
 }
 
+func TestCleanAll(t *testing.T) {
+	e := newEnv(t)
+	if code := e.run("clean", "--all", "--yes"); code != 0 {
+		t.Fatalf("code=%d stdout=%s", code, e.stdout)
+	}
+	// foo is cleaned; archives is report only; missing is silently skipped.
+	if len(e.calls) != 1 || !strings.HasSuffix(e.calls[0], "foo") {
+		t.Errorf("calls = %v", e.calls)
+	}
+	out := e.stdout.String()
+	if strings.Contains(out, "archives") || strings.Contains(out, "missing") {
+		t.Errorf("--all should list only present cleanable targets:\n%s", out)
+	}
+
+	e = newEnv(t)
+	if code := e.run("clean", "--all", "foo"); code != 2 {
+		t.Errorf("--all with names: code=%d, want 2", code)
+	}
+
+	e = newEnv(t)
+	e.run("clean", "--all")
+	if len(e.calls) != 0 || !strings.Contains(e.stdout.String(), "Dry-run") {
+		t.Errorf("--all without --yes must be dry-run:\n%s", e.stdout)
+	}
+}
+
 func TestCleanWarnsWhenInUse(t *testing.T) {
 	e := newEnv(t)
 	cache := filepath.Join(e.home, "Library", "Caches", "foo")
