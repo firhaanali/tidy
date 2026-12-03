@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -27,10 +28,13 @@ type Cleaner interface {
 }
 
 // Runner runs an external program. Tests replace it with a fake.
-type Runner func(ctx context.Context, name string, args ...string) error
+// dir is the working directory; empty means the current one.
+type Runner func(ctx context.Context, dir, name string, args ...string) error
 
-func execRun(ctx context.Context, name string, args ...string) error {
-	out, err := exec.CommandContext(ctx, name, args...).CombinedOutput()
+func execRun(ctx context.Context, dir, name string, args ...string) error {
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.Dir = dir
+	out, err := cmd.CombinedOutput()
 	if err != nil {
 		if msg := strings.TrimSpace(string(out)); msg != "" {
 			return fmt.Errorf("%w: %s", err, msg)
@@ -58,7 +62,7 @@ func (c Trash) Clean(ctx context.Context, path string) error {
 		run = execRun
 	}
 	args := append(append([]string{}, trashScript...), path)
-	if err := run(ctx, "osascript", args...); err != nil {
+	if err := run(ctx, "", "osascript", args...); err != nil {
 		return fmt.Errorf("pindah ke Trash gagal (izinkan terminal mengontrol Finder di System Settings › Privacy & Security › Automation): %w", err)
 	}
 	return nil
@@ -84,7 +88,15 @@ func (c Command) Clean(ctx context.Context, _ string) error {
 	if run == nil {
 		run = execRun
 	}
-	if err := run(ctx, bin, c.Args...); err != nil {
+	// Run from an empty directory: tools like yarn, npm, go and deno read
+	// project config (.yarnrc.yml yarnPath, .npmrc, go.mod toolchain) from
+	// the working directory, which may be an untrusted checkout.
+	dir, err := os.MkdirTemp("", "tidyup-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(dir)
+	if err := run(ctx, dir, bin, c.Args...); err != nil {
 		return fmt.Errorf("%s %s: %w", bin, strings.Join(c.Args, " "), err)
 	}
 	return nil

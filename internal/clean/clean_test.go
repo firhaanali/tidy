@@ -50,7 +50,7 @@ func TestCheckPath(t *testing.T) {
 func TestTrashPassesPathAsArgument(t *testing.T) {
 	var gotName string
 	var gotArgs []string
-	c := Trash{Run: func(_ context.Context, name string, args ...string) error {
+	c := Trash{Run: func(_ context.Context, _, name string, args ...string) error {
 		gotName, gotArgs = name, args
 		return nil
 	}}
@@ -78,7 +78,7 @@ func TestCommandUsesFirstAvailableBin(t *testing.T) {
 	c := Command{
 		Bins: []string{"tidy-no-such-binary", "true"},
 		Args: []string{"a"},
-		Run: func(_ context.Context, name string, _ ...string) error {
+		Run: func(_ context.Context, _, name string, _ ...string) error {
 			got = name
 			return nil
 		},
@@ -86,6 +86,27 @@ func TestCommandUsesFirstAvailableBin(t *testing.T) {
 	must(t, c.Clean(context.Background(), ""))
 	if got != "true" {
 		t.Errorf("ran %q, want true", got)
+	}
+}
+
+func TestCommandRunsInEmptyTempDir(t *testing.T) {
+	cwd, _ := os.Getwd()
+	var dir string
+	var entries []os.DirEntry
+	c := Command{
+		Bins: []string{"true"},
+		Run: func(_ context.Context, d, _ string, _ ...string) error {
+			dir = d
+			entries, _ = os.ReadDir(d)
+			return nil
+		},
+	}
+	must(t, c.Clean(context.Background(), ""))
+	if dir == "" || dir == cwd || len(entries) != 0 {
+		t.Errorf("dir=%q cwd=%q entries=%d, want fresh empty dir", dir, cwd, len(entries))
+	}
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Error("temp dir not removed")
 	}
 }
 
