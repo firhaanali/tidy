@@ -9,6 +9,8 @@ CLI `tidyup` untuk melihat apa yang memakan disk Mac dan membersihkan cache deve
 ## Pasang
 
 ```sh
+brew install --cask firhaanali/tap/tidyup
+# atau
 go install github.com/firhaanali/tidy/cmd/tidyup@latest
 ```
 

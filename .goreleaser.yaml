@@ -17,5 +17,23 @@ archives:
 checksum:
   name_template: checksums.txt
 
+homebrew_casks:
+  - name: tidyup
+    binaries: [tidyup]
+    directory: Casks
+    homepage: https://github.com/firhaanali/tidy
+    description: Safe disk cleaner for developer caches on macOS
+    repository:
+      owner: firhaanali
+      name: homebrew-tap
+      token: '{{ index .Env "HOMEBREW_TAP_GITHUB_TOKEN" }}'
+    # Publish only when the tap token secret is configured.
+    skip_upload: '{{ if index .Env "HOMEBREW_TAP_GITHUB_TOKEN" }}false{{ else }}true{{ end }}'
+    hooks:
+      post:
+        # The binary is not notarized; drop the quarantine flag Homebrew sets.
+        install_steps: |
+          run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/tidyup"]
+
 changelog:
   sort: asc
