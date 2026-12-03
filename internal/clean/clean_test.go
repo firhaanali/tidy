@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 )
@@ -94,6 +95,27 @@ func TestCommandRealRun(t *testing.T) {
 	}
 	if err := (Command{Bins: []string{"false"}}).Clean(context.Background(), ""); err == nil {
 		t.Error("want error from false")
+	}
+}
+
+func TestRunning(t *testing.T) {
+	cmd := exec.Command("sleep", "31.4159")
+	must(t, cmd.Start())
+	t.Cleanup(func() { cmd.Process.Kill(); cmd.Wait() })
+
+	tests := []struct {
+		proc Proc
+		want bool
+	}{
+		{Proc{Pattern: "sleep"}, true},
+		{Proc{Pattern: "slee"}, false}, // -x matches the exact name only
+		{Proc{Pattern: "sleep 31.4159", FullCmd: true}, true},
+		{Proc{Pattern: "tidy-no-such-process"}, false},
+	}
+	for _, tt := range tests {
+		if got := Running(tt.proc); got != tt.want {
+			t.Errorf("Running(%+v) = %v, want %v", tt.proc, got, tt.want)
+		}
 	}
 }
 

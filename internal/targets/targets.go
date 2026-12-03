@@ -13,6 +13,7 @@ type Target struct {
 	Path    string
 	Cleaner clean.Cleaner // nil means report only, never deleted
 	Impact  string
+	InUse   []clean.Proc // programs that should be closed before cleaning
 }
 
 // Defaults returns the built-in v1 targets under home.
@@ -21,18 +22,24 @@ func Defaults(home string) []Target {
 	trash := clean.Trash{}
 	cmd := func(bins []string, args ...string) clean.Command { return clean.Command{Bins: bins, Args: args} }
 
+	xcode := []clean.Proc{{Label: "Xcode", Pattern: "Xcode"}}
+	gradleUsers := []clean.Proc{
+		{Label: "Gradle daemon", Pattern: "GradleDaemon", FullCmd: true},
+		{Label: "Android Studio", Pattern: "studio"},
+	}
+
 	return []Target{
-		{"xcode-derived", p("Library", "Developer", "Xcode", "DerivedData"), trash, "Build Xcode berikutnya lebih lama"},
-		{"xcode-device-support", p("Library", "Developer", "Xcode", "iOS DeviceSupport"), trash, "Dibuat ulang saat iPhone dicolok"},
-		{"xcode-archives", p("Library", "Developer", "Xcode", "Archives"), nil, "Berisi build rilis; tidak dihapus otomatis"},
-		{"simulators", p("Library", "Developer", "CoreSimulator"), cmd([]string{"xcrun"}, "simctl", "delete", "unavailable"), "Hanya simulator yang tidak terpakai"},
-		{"gradle", p(".gradle", "caches"), trash, "Dependensi diunduh ulang"},
-		{"android-avd", p(".android", "avd"), nil, "Emulator berisi data"},
-		{"npm", p(".npm", "_cacache"), cmd([]string{"npm"}, "cache", "clean", "--force"), "Paket diunduh ulang"},
-		{"pip", p("Library", "Caches", "pip"), cmd([]string{"pip3", "pip"}, "cache", "purge"), "Paket diunduh ulang"},
-		{"homebrew", p("Library", "Caches", "Homebrew"), cmd([]string{"brew"}, "cleanup", "--prune=all"), "Bottle lama hilang; juga menghapus versi lama formula di Cellar"},
-		{"cocoapods", p("Library", "Caches", "CocoaPods"), cmd([]string{"pod"}, "cache", "clean", "--all"), "Pod diunduh ulang"},
-		{"go-build", p("Library", "Caches", "go-build"), cmd([]string{"go"}, "clean", "-cache"), "Build Go berikutnya lebih lama"},
+		{Name: "xcode-derived", Path: p("Library", "Developer", "Xcode", "DerivedData"), Cleaner: trash, Impact: "Build Xcode berikutnya lebih lama", InUse: xcode},
+		{Name: "xcode-device-support", Path: p("Library", "Developer", "Xcode", "iOS DeviceSupport"), Cleaner: trash, Impact: "Dibuat ulang saat iPhone dicolok", InUse: xcode},
+		{Name: "xcode-archives", Path: p("Library", "Developer", "Xcode", "Archives"), Impact: "Berisi build rilis; tidak dihapus otomatis"},
+		{Name: "simulators", Path: p("Library", "Developer", "CoreSimulator"), Cleaner: cmd([]string{"xcrun"}, "simctl", "delete", "unavailable"), Impact: "Hanya simulator yang tidak terpakai", InUse: []clean.Proc{{Label: "Simulator", Pattern: "Simulator"}}},
+		{Name: "gradle", Path: p(".gradle", "caches"), Cleaner: trash, Impact: "Dependensi diunduh ulang", InUse: gradleUsers},
+		{Name: "android-avd", Path: p(".android", "avd"), Impact: "Emulator berisi data"},
+		{Name: "npm", Path: p(".npm", "_cacache"), Cleaner: cmd([]string{"npm"}, "cache", "clean", "--force"), Impact: "Paket diunduh ulang"},
+		{Name: "pip", Path: p("Library", "Caches", "pip"), Cleaner: cmd([]string{"pip3", "pip"}, "cache", "purge"), Impact: "Paket diunduh ulang"},
+		{Name: "homebrew", Path: p("Library", "Caches", "Homebrew"), Cleaner: cmd([]string{"brew"}, "cleanup", "--prune=all"), Impact: "Bottle lama hilang; juga menghapus versi lama formula di Cellar"},
+		{Name: "cocoapods", Path: p("Library", "Caches", "CocoaPods"), Cleaner: cmd([]string{"pod"}, "cache", "clean", "--all"), Impact: "Pod diunduh ulang"},
+		{Name: "go-build", Path: p("Library", "Caches", "go-build"), Cleaner: cmd([]string{"go"}, "clean", "-cache"), Impact: "Build Go berikutnya lebih lama"},
 	}
 }
 

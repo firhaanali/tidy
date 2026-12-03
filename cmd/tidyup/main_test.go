@@ -234,6 +234,22 @@ func TestCleanUpperBoundEstimate(t *testing.T) {
 	}
 }
 
+func TestCleanWarnsWhenInUse(t *testing.T) {
+	e := newEnv(t)
+	cache := filepath.Join(e.home, "Library", "Caches", "foo")
+	procs := []clean.Proc{{Label: "Xcode", Pattern: "Xcode"}, {Label: "Idle", Pattern: "idle"}}
+	e.app.targets = func() ([]targets.Target, error) {
+		return []targets.Target{{Name: "foo", Path: cache, Cleaner: fakeCleaner{calls: &e.calls, exact: true}, InUse: procs}}, nil
+	}
+	e.app.running = func(p clean.Proc) bool { return p.Label == "Xcode" }
+
+	e.run("clean", "foo")
+	out := e.stdout.String()
+	if !strings.Contains(out, "⚠ Xcode sedang berjalan") || strings.Contains(out, "Idle") {
+		t.Errorf("stdout = %s", out)
+	}
+}
+
 func TestBig(t *testing.T) {
 	e := newEnv(t)
 	dl := filepath.Join(e.home, "Downloads")

@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/firhaanali/tidy/internal/clean"
 	"github.com/firhaanali/tidy/internal/report"
 	"github.com/firhaanali/tidy/internal/scan"
 	"github.com/firhaanali/tidy/internal/targets"
@@ -42,6 +43,7 @@ type app struct {
 	progress       bool // draw progress on stderr
 	targets        func() ([]targets.Target, error)
 	disk           func(path string) (report.Disk, error)
+	running        func(clean.Proc) bool // nil skips the in-use check
 }
 
 func main() {
@@ -65,6 +67,7 @@ func main() {
 		progress: isTTY(os.Stderr),
 		targets:  func() ([]targets.Target, error) { return targets.Load(home) },
 		disk:     report.DiskUsage,
+		running:  clean.Running,
 	}
 	os.Exit(a.run(ctx, os.Args[1:]))
 }

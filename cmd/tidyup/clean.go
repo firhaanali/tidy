@@ -96,6 +96,7 @@ func (a *app) clean(ctx context.Context, args []string) int {
 	}
 
 	a.writePlan(plan)
+	a.warnInUse(plan)
 
 	if !*yes {
 		if !a.stdinTTY {
@@ -133,6 +134,27 @@ func (a *app) writePlan(plan []planItem) {
 		totalStr = "≤ " + totalStr
 	}
 	fmt.Fprintf(a.stdout, "Perkiraan ruang kembali: %s\n", totalStr)
+}
+
+// warnInUse warns when a program using a planned cache is running;
+// cleaning under it can break an in-progress build.
+func (a *app) warnInUse(plan []planItem) {
+	if a.running == nil {
+		return
+	}
+	checked := make(map[string]bool)
+	for _, p := range plan {
+		for _, proc := range p.target.InUse {
+			if checked[proc.Label] {
+				continue
+			}
+			checked[proc.Label] = true
+			if a.running(proc) {
+				fmt.Fprintf(a.stdout, "⚠ %s sedang berjalan; sebaiknya tutup dulu agar build yang sedang jalan tidak gagal (%s).\n",
+					proc.Label, p.target.Name)
+			}
+		}
+	}
 }
 
 func (a *app) confirm() bool {

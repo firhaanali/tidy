@@ -105,6 +105,22 @@ func (c Command) Method() string {
 
 func (Command) ExactEstimate() bool { return false }
 
+// Proc identifies a running program that uses a cache.
+type Proc struct {
+	Label   string // shown to the user, e.g. "Xcode"
+	Pattern string // pgrep pattern
+	FullCmd bool   // match against the full command line (pgrep -f) instead of the exact name (-x)
+}
+
+// Running reports whether a process matching p is running.
+func Running(p Proc) bool {
+	flag := "-x"
+	if p.FullCmd {
+		flag = "-f"
+	}
+	return exec.Command("pgrep", "-q", flag, p.Pattern).Run() == nil
+}
+
 // CheckPath allows deleting path only if it lies strictly inside home and
 // resolves, after following symlinks, to exactly the same location. Any
 // symlinked component pointing elsewhere makes the path unsafe.
