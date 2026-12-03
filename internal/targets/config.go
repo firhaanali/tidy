@@ -88,7 +88,7 @@ func Apply(list []Target, cfg Config, home string) ([]Target, error) {
 		}
 		seen[ct.Name] = true
 
-		path := expandHome(ct.Path, home)
+		path := ExpandHome(ct.Path, home)
 		if !filepath.IsAbs(path) {
 			return nil, fmt.Errorf("target %q: path harus absolut atau diawali ~/", ct.Name)
 		}
@@ -105,7 +105,8 @@ func Apply(list []Target, cfg Config, home string) ([]Target, error) {
 	return out, nil
 }
 
-func expandHome(path, home string) string {
+// ExpandHome replaces a leading "~" or "~/" with home.
+func ExpandHome(path, home string) string {
 	if path == "~" {
 		return home
 	}

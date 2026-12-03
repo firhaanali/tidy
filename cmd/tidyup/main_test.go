@@ -262,9 +262,9 @@ func TestCleanAll(t *testing.T) {
 
 func TestCleanInteractivePick(t *testing.T) {
 	e := newEnv(t)
-	e.app.stdinTTY = true
+	e.app.stdinTTY, e.app.stdoutTTY = true, true
 	var offered []planItem
-	e.app.pick = func(plan []planItem) ([]planItem, error) {
+	e.app.pick = func(_ context.Context, plan []planItem) ([]planItem, error) {
 		offered = plan
 		return plan, nil
 	}
@@ -278,11 +278,19 @@ func TestCleanInteractivePick(t *testing.T) {
 	}
 
 	e = newEnv(t)
-	e.app.stdinTTY = true
-	e.app.pick = func([]planItem) ([]planItem, error) { return nil, nil }
+	e.app.stdinTTY, e.app.stdoutTTY = true, true
+	e.app.pick = func(context.Context, []planItem) ([]planItem, error) { return nil, nil }
 	e.run("clean", "-i", "--yes")
 	if len(e.calls) != 0 || !strings.Contains(e.stdout.String(), "Tidak ada yang dipilih") {
 		t.Errorf("calls=%v stdout=%s", e.calls, e.stdout)
+	}
+
+	// Ctrl+C in the picker cancels with 130 like everywhere else.
+	e = newEnv(t)
+	e.app.stdinTTY, e.app.stdoutTTY = true, true
+	e.app.pick = func(context.Context, []planItem) ([]planItem, error) { return nil, errPickInterrupted }
+	if code := e.run("clean", "-i", "--yes"); code != 130 || len(e.calls) != 0 {
+		t.Errorf("code=%d calls=%v", code, e.calls)
 	}
 }
 
@@ -293,6 +301,7 @@ func TestCleanFlagConflicts(t *testing.T) {
 		want string
 	}{
 		{[]string{"clean", "-i"}, false, "terminal interaktif"},
+		{[]string{"clean", "-i", "--stdout-not-tty"}, true, "terminal interaktif"},
 		{[]string{"clean", "-i", "--all"}, true, "tidak bisa digabung"},
 		{[]string{"clean", "-i", "foo"}, true, "tidak bisa digabung"},
 		{[]string{"clean"}, false, "sebutkan nama target"},
@@ -303,7 +312,13 @@ func TestCleanFlagConflicts(t *testing.T) {
 		t.Run(strings.Join(tt.args, " "), func(t *testing.T) {
 			e := newEnv(t)
 			e.app.stdinTTY = tt.tty
-			if code := e.run(tt.args...); code != 2 {
+			e.app.stdoutTTY = tt.tty
+			args := tt.args
+			if args[len(args)-1] == "--stdout-not-tty" {
+				args = args[:len(args)-1]
+				e.app.stdoutTTY = false
+			}
+			if code := e.run(args...); code != 2 {
 				t.Errorf("code=%d, want 2", code)
 			}
 			if !strings.Contains(e.stderr.String(), tt.want) {

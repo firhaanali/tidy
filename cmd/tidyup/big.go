@@ -5,9 +5,9 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"strings"
 
 	"github.com/firhaanali/tidy/internal/report"
+	"github.com/firhaanali/tidy/internal/targets"
 )
 
 // big reports the largest direct children of a path. It never deletes.
@@ -80,12 +80,7 @@ func (a *app) big(ctx context.Context, pos []string, n int, jsonOut bool) int {
 }
 
 func (a *app) expandPath(p string) string {
-	if p == "~" {
-		return a.home
-	}
-	if strings.HasPrefix(p, "~/") {
-		return filepath.Join(a.home, p[2:])
-	}
+	p = targets.ExpandHome(p, a.home)
 	if abs, err := filepath.Abs(p); err == nil {
 		return abs
 	}

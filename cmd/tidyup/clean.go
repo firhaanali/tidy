@@ -38,7 +38,7 @@ func (a *app) clean(ctx context.Context, names []string, opt cleanOpts) int {
 	case !many && len(names) == 0:
 		a.errorf("sebutkan nama target, misalnya `tidyup clean xcode-derived`, atau pakai --all / -i (lihat `tidyup scan`)")
 		return 2
-	case opt.interactive && !a.stdinTTY:
+	case opt.interactive && !(a.stdinTTY && a.stdoutTTY):
 		a.errorf("-i butuh terminal interaktif")
 		return 2
 	}
@@ -121,7 +121,11 @@ func (a *app) clean(ctx context.Context, names []string, opt cleanOpts) int {
 	sort.SliceStable(plan, func(i, j int) bool { return plan[i].size > plan[j].size })
 
 	if opt.interactive {
-		plan, err = a.pick(plan)
+		plan, err = a.pick(ctx, plan)
+		if errors.Is(err, errPickInterrupted) || ctx.Err() != nil {
+			fmt.Fprintln(a.stdout, "Dibatalkan, tidak ada yang diubah.")
+			return 130
+		}
 		if err != nil {
 			a.errorf("%v", err)
 			return 1
@@ -156,14 +160,10 @@ func (a *app) writePlan(plan []planItem) {
 	var total int64
 	exact := true
 	for _, p := range plan {
-		est := report.HumanSize(p.size)
-		if !p.target.Cleaner.ExactEstimate() {
-			est = "≤ " + est
-			exact = false
-		}
+		exact = exact && p.target.Cleaner.ExactEstimate()
 		total += p.size
 		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", p.target.Name, report.ShortPath(p.target.Path, a.home),
-			p.target.Cleaner.Method(), est, p.target.Impact)
+			p.target.Cleaner.Method(), estimate(p), p.target.Impact)
 	}
 	tw.Flush()
 	totalStr := report.HumanSize(total)

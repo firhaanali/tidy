@@ -19,6 +19,8 @@ func key(s string) tea.Msg {
 		return tea.KeyMsg{Type: tea.KeyEnter}
 	case "esc":
 		return tea.KeyMsg{Type: tea.KeyEsc}
+	case "ctrl+c":
+		return tea.KeyMsg{Type: tea.KeyCtrlC}
 	case " ":
 		return tea.KeyMsg{Type: tea.KeySpace, Runes: []rune{' '}}
 	}
@@ -65,6 +67,7 @@ func TestPicker(t *testing.T) {
 		{"toggle all off", []string{"a", "a", "enter"}, ""},
 		{"cancel discards selection", []string{"a", "q"}, ""},
 		{"esc cancels", []string{" ", "esc"}, ""},
+		{"ctrl+c interrupts", []string{" ", "ctrl+c"}, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -72,7 +75,7 @@ func TestPicker(t *testing.T) {
 			if got := names(m.chosen()); got != tt.want {
 				t.Errorf("chosen = %q, want %q", got, tt.want)
 			}
-			if !m.done && !m.canceled {
+			if !m.done && !m.canceled && !m.interrupted {
 				t.Error("model did not finish")
 			}
 		})
@@ -90,5 +93,45 @@ func TestPickerView(t *testing.T) {
 	}
 	if press(m, "enter").View() != "" {
 		t.Error("view should clear after enter")
+	}
+}
+
+func TestPickerQuitWithoutEnterChoosesNothing(t *testing.T) {
+	// bubbletea turns SIGTERM into a quit without a key press.
+	var calls []string
+	m := press(newPickModel(testPlan(&calls), "/h"), "a")
+	if got := m.chosen(); got != nil {
+		t.Errorf("chosen = %q without enter", names(got))
+	}
+}
+
+func TestPickerScrollsWithTerminalHeight(t *testing.T) {
+	var calls []string
+	var plan []planItem
+	for range 5 {
+		plan = append(plan, testPlan(&calls)...)
+	}
+	next, _ := newPickModel(plan, "/h").Update(tea.WindowSizeMsg{Height: pickChrome + 4})
+	m := next.(pickModel)
+
+	if lines := strings.Count(m.View(), "[ ]"); lines != 4 {
+		t.Fatalf("visible rows = %d, want 4", lines)
+	}
+	for range 10 {
+		m = press(m, "down")
+	}
+	v := m.View()
+	if !strings.Contains(v, "> [ ]") || !strings.Contains(v, "(8-11 dari 15)") {
+		t.Errorf("cursor not visible after scrolling:\n%s", v)
+	}
+}
+
+func TestPickerTotalUpperBound(t *testing.T) {
+	var calls []string
+	plan := testPlan(&calls)
+	plan[1].target.Cleaner = fakeCleaner{calls: &calls, exact: false}
+	m := press(newPickModel(plan, "/h"), "a")
+	if !strings.Contains(m.View(), "Terpilih: 3, ≤ 6.0 MB") {
+		t.Errorf("want upper-bound total:\n%s", m.View())
 	}
 }

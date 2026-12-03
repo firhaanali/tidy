@@ -129,14 +129,14 @@ func (a *app) bigCmd() *cobra.Command {
 	var n int
 	var jsonOut bool
 	cmd := &cobra.Command{
-		Use:   "big [path] [-n 20] [--json]",
+		Use:   "big [path] [-n N] [--json]",
 		Short: "Tampilkan isi terbesar sebuah folder (default ~/Downloads)",
 		Args:  cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return exitWith(a.big(cmd.Context(), args, n, jsonOut))
 		},
 	}
-	cmd.Flags().IntVarP(&n, "n", "n", 20, "jumlah entri yang ditampilkan")
+	cmd.Flags().IntVarP(&n, "limit", "n", 20, "jumlah entri yang ditampilkan")
 	cmd.Flags().BoolVar(&jsonOut, "json", false, "output JSON")
 	return cmd
 }

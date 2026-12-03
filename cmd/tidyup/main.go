@@ -27,11 +27,12 @@ type app struct {
 	stdin          io.Reader
 	home           string
 	stdinTTY       bool // allow the interactive confirmation prompt and picker
+	stdoutTTY      bool // the picker draws on stdout
 	progress       bool // draw progress on stderr
 	targets        func() ([]targets.Target, error)
 	disk           func(path string) (report.Disk, error)
 	running        func(clean.Proc) bool // nil skips the in-use check
-	pick           func(plan []planItem) ([]planItem, error)
+	pick           func(ctx context.Context, plan []planItem) ([]planItem, error)
 }
 
 func main() {
@@ -47,15 +48,16 @@ func main() {
 		os.Exit(1)
 	}
 	a := &app{
-		stdout:   os.Stdout,
-		stderr:   os.Stderr,
-		stdin:    os.Stdin,
-		home:     home,
-		stdinTTY: isTTY(os.Stdin),
-		progress: isTTY(os.Stderr),
-		targets:  func() ([]targets.Target, error) { return targets.Load(home) },
-		disk:     report.DiskUsage,
-		running:  clean.Running,
+		stdout:    os.Stdout,
+		stderr:    os.Stderr,
+		stdin:     os.Stdin,
+		home:      home,
+		stdinTTY:  isTTY(os.Stdin),
+		stdoutTTY: isTTY(os.Stdout),
+		progress:  isTTY(os.Stderr),
+		targets:   func() ([]targets.Target, error) { return targets.Load(home) },
+		disk:      report.DiskUsage,
+		running:   clean.Running,
 	}
 	a.pick = a.pickTUI
 	os.Exit(a.run(ctx, os.Args[1:]))
