@@ -45,6 +45,8 @@ tidyup big ~ -n 10 --json
 
 Ruang dari folder yang dipindah ke Trash baru kembali setelah Trash dikosongkan.
 
+`clean` memberi peringatan bila Xcode, Simulator, Gradle daemon, atau Android Studio sedang berjalan; tutup dulu agar build yang sedang jalan tidak gagal.
+
 ## Konfigurasi
 
 `~/.config/tidy/config.toml`:
