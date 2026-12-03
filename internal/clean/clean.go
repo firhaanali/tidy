@@ -34,6 +34,7 @@ type Runner func(ctx context.Context, dir, name string, args ...string) error
 func execRun(ctx context.Context, dir, name string, args ...string) error {
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local") // never download a toolchain
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		if msg := strings.TrimSpace(string(out)); msg != "" {
@@ -88,10 +89,7 @@ func (c Command) Clean(ctx context.Context, _ string) error {
 	if run == nil {
 		run = execRun
 	}
-	// Run from an empty directory: tools like yarn, npm, go and deno read
-	// project config (.yarnrc.yml yarnPath, .npmrc, go.mod toolchain) from
-	// the working directory, which may be an untrusted checkout.
-	dir, err := os.MkdirTemp("", "tidyup-")
+	dir, err := emptyWorkDir()
 	if err != nil {
 		return err
 	}
@@ -100,6 +98,26 @@ func (c Command) Clean(ctx context.Context, _ string) error {
 		return fmt.Errorf("%s %s: %w", bin, strings.Join(c.Args, " "), err)
 	}
 	return nil
+}
+
+// emptyWorkDir creates the directory cleanup commands run from. Tools like
+// yarn, npm, go and deno read project config (.yarnrc.yml yarnPath, .npmrc,
+// go.mod toolchain) from the working directory and its parents, so it must
+// be empty and live under a parent only the user can write to; a shared
+// TMPDIR such as /tmp would let other users plant config there.
+func emptyWorkDir() (string, error) {
+	cache, err := os.UserCacheDir()
+	if err != nil {
+		return "", err
+	}
+	parent := filepath.Join(cache, "tidyup")
+	if err := os.MkdirAll(parent, 0o700); err != nil {
+		return "", err
+	}
+	if err := os.Chmod(parent, 0o700); err != nil {
+		return "", err
+	}
+	return os.MkdirTemp(parent, "run-")
 }
 
 func (c Command) find() (string, error) {

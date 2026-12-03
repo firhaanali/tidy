@@ -105,6 +105,14 @@ func TestCommandRunsInEmptyTempDir(t *testing.T) {
 	if dir == "" || dir == cwd || len(entries) != 0 {
 		t.Errorf("dir=%q cwd=%q entries=%d, want fresh empty dir", dir, cwd, len(entries))
 	}
+	cache, _ := os.UserCacheDir()
+	parent := filepath.Join(cache, "tidyup")
+	if filepath.Dir(dir) != parent {
+		t.Errorf("dir=%q, want under %s", dir, parent)
+	}
+	if fi, err := os.Stat(parent); err != nil || fi.Mode().Perm() != 0o700 {
+		t.Errorf("parent mode = %v, err=%v, want 0700", fi.Mode().Perm(), err)
+	}
 	if _, err := os.Stat(dir); !os.IsNotExist(err) {
 		t.Error("temp dir not removed")
 	}
