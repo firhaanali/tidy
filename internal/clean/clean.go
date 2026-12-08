@@ -45,10 +45,15 @@ func execRun(ctx context.Context, dir, name string, args ...string) error {
 	return nil
 }
 
-// Trash moves the path to the Trash via Finder so "Put Back" works.
+// Trash moves the path to the user's Trash. It uses the system trash tool
+// (macOS 15+), which needs no Automation permission, and falls back to
+// Finder via osascript on older macOS.
 type Trash struct {
-	Run Runner // nil uses osascript
+	Run Runner // nil uses os/exec
 }
+
+// trashBin is a variable so tests can simulate older macOS.
+var trashBin = "/usr/bin/trash"
 
 // The path is passed as an argv item, never interpolated into the script.
 var trashScript = []string{
@@ -61,6 +66,13 @@ func (c Trash) Clean(ctx context.Context, path string) error {
 	run := c.Run
 	if run == nil {
 		run = execRun
+	}
+	if _, err := os.Stat(trashBin); err == nil {
+		// -s: fail instead of silently skipping an item it could not move.
+		if err := run(ctx, "", trashBin, "-s", path); err != nil {
+			return fmt.Errorf("pindah ke Trash gagal: %w", err)
+		}
+		return nil
 	}
 	args := append(append([]string{}, trashScript...), path)
 	if err := run(ctx, "", "osascript", args...); err != nil {

@@ -93,7 +93,7 @@ Sengaja tidak dimasukkan: Docker (`docker system prune` ikut menghapus container
 
 - Ukuran dihitung dari blok yang benar-benar terpakai (`Stat_t.Blocks * 512`), bukan ukuran logis, supaya mendekati Finder pada file sparse/APFS.
 - Hard link dihitung sekali (lacak pasangan device + inode).
-- Pindah ke Trash memakai `osascript` (Finder) agar "Put Back" tetap berfungsi.
+- Pindah ke Trash memakai `/usr/bin/trash -s` (macOS 15+, tanpa izin Automation); di macOS lebih lama memakai `osascript` (Finder).
 - Dependensi seminimal mungkin. Awalnya hanya standar library (`flag`, `text/tabwriter`, `encoding/json`); `cobra` atau `bubbletea` boleh ditambahkan nanti sebagai materi belajar.
 
 ## 8. Kebutuhan non-fungsional

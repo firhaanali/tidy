@@ -78,7 +78,7 @@ Target dengan `clean = true` harus berada di dalam `$HOME`.
 ## Izin macOS
 
 - **"tidak bisa dibaca"**: beberapa folder dilindungi macOS. Beri terminal akses di *System Settings › Privacy & Security › Full Disk Access*, lalu buka ulang terminal.
-- **Pindah ke Trash gagal**: izinkan terminal mengontrol Finder di *System Settings › Privacy & Security › Automation*.
+- **Pindah ke Trash gagal** (hanya macOS di bawah 15, yang belum punya `/usr/bin/trash`): izinkan terminal mengontrol Finder di *System Settings › Privacy & Security › Automation*.
 
 ## Catatan ukuran
 
